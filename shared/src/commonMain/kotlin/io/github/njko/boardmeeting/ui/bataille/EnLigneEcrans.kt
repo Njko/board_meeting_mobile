@@ -28,7 +28,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
@@ -224,7 +226,30 @@ fun TableEcran(code: String, retour: () -> Unit) {
     val adv = e.role.adversaire
     val nomAdv = vue?.prenom(adv)
     val aMoi = vue != null && vue.phase == Phase.COMBAT && Table.aQui(vue) == e.role && e.camp.tir == null
-    val viseeValide = visee?.takeIf { c -> vue != null && Table.tirsDe(vue.tirs, e.role).none { it.case == c } }
+    val dejaVisee: (Int) -> Boolean = { c -> vue == null || e.camp.tir?.case == c || Table.tirsDe(vue.tirs, e.role).any { it.case == c } }
+    val viseeValide = visee?.takeIf { !dejaVisee(it) }
+    val haptique = LocalHapticFeedback.current
+    val feu: (Int) -> Unit = { c ->
+        haptique.performHapticFeedback(HapticFeedbackType.Confirm)
+        session.tirer(c)
+        visee = null
+    }
+    // Toucher une case la vise ; toucher à nouveau la case visée tire. Une case déjà visée est refusée.
+    val toucherCase: (Int) -> Unit = { n ->
+        when {
+            !aMoi -> {}
+            dejaVisee(n) -> haptique.performHapticFeedback(HapticFeedbackType.Reject)
+            n == viseeValide -> feu(n)
+            else -> {
+                visee = n
+                haptique.performHapticFeedback(HapticFeedbackType.SegmentTick)
+            }
+        }
+    }
+    // Lâcher après avoir glissé vise la case, sans jamais tirer.
+    val glisserVers: (Int) -> Unit = { n ->
+        if (dejaVisee(n)) haptique.performHapticFeedback(HapticFeedbackType.Reject) else visee = n
+    }
 
     Ecran(
         titre = "Touché-coulé",
@@ -243,17 +268,14 @@ fun TableEcran(code: String, retour: () -> Unit) {
                 vue.phase == Phase.COMBAT -> {
                     {
                         Button(
-                            onClick = {
-                                viseeValide?.let(session::tirer)
-                                visee = null
-                            },
+                            onClick = { viseeValide?.let(feu) },
                             enabled = aMoi && viseeValide != null,
                             modifier = Modifier.fillMaxWidth().height(56.dp),
                         ) {
                             Text(
                                 when {
                                     !aMoi -> if (e.camp.tir != null || Table.tirEnAttente(vue.tirs)?.par == e.role) "Tir envoyé…" else "${nomAdv ?: "L'adversaire"} vise…"
-                                    viseeValide == null -> "À vous : touchez une case pour viser"
+                                    viseeValide == null -> "À vous : visez une case"
                                     else -> "Feu sur ${Bataille.nomCase(viseeValide)} !"
                                 },
                                 fontWeight = FontWeight.Bold,
@@ -299,7 +321,7 @@ fun TableEcran(code: String, retour: () -> Unit) {
                 )
                 Plateau({ caseFlotte(it, e.camp.flotte!!, emptyList(), null) }, jouable = false, toucher = {})
             }
-            else -> Combat(e, nomAdv ?: "Adversaire", visee = viseeValide, aMoi = aMoi, viser = { visee = it })
+            else -> Combat(e, nomAdv ?: "Adversaire", visee = viseeValide, aMoi = aMoi, toucher = toucherCase, glisser = glisserVers)
         }
         Text(
             e.message,
@@ -354,7 +376,7 @@ private fun RappelRegles(r: Regles) {
 }
 
 @Composable
-private fun Combat(e: EtatSession, nomAdv: String, visee: Int?, aMoi: Boolean, viser: (Int) -> Unit) {
+private fun Combat(e: EtatSession, nomAdv: String, visee: Int?, aMoi: Boolean, toucher: (Int) -> Unit, glisser: (Int) -> Unit) {
     val vue = e.vue!!
     val role = e.role
     val mesTirs = Table.tirsDe(vue.tirs, role)
@@ -393,11 +415,19 @@ private fun Combat(e: EtatSession, nomAdv: String, visee: Int?, aMoi: Boolean, v
     }
 
     Text("Mes tirs sur $nomAdv", fontWeight = FontWeight.Bold)
+    if (aMoi) {
+        Text(
+            if (visee == null) "Glissez le doigt sur la grille pour viser." else "Touchez encore ${Bataille.nomCase(visee)} pour tirer, ou glissez pour changer de cible.",
+            color = Couleurs.doux,
+            fontSize = 14.sp,
+        )
+    }
     Plateau(
         case = { caseTir(it, mesTirs, e.camp.tir?.case, flotteAdv, dernier?.takeIf { d -> d.par == role }?.case, visee) },
         jouable = aMoi,
-        toucher = viser,
+        toucher = toucher,
         cerclee = aMoi,
+        mire = Mire(visee, glisser),
     )
     ListeNavires(coules(mesTirs), "Navires de $nomAdv")
     Text("Ma flotte", fontWeight = FontWeight.Bold)

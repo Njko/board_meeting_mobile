@@ -39,6 +39,8 @@ object Couleurs {
     val caseJouable = Color(0xFF8FB4E6)
     val acier = Color(0xFFB8C2CC)
     val enteteGrille = Color(0xFFDCE7F5)
+    /** Voile clair sur la ligne et la colonne visées (mire). */
+    val mireTrait = Color(0x2EFFFFFF)
 }
 
 private val schema = lightColorScheme(

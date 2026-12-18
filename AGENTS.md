@@ -18,14 +18,19 @@ Board Meeting Mobile : version Kotlin Multiplateforme (Compose Multiplatform) du
 | `shared/src/commonMain/.../jeux/bataille/Bataille.kt` | Touché-coulé : portage de `js/bataille.js` (grille, flotte, tirs, empreinte, vérification) |
 | `shared/src/commonMain/.../jeux/bataille/Placement.kt` | Placement de la flotte : état et actions, chaque action renvoie un message à annoncer |
 | `shared/src/commonMain/.../partie/` | Code de partie, prénoms, jetons (`js/partie.js`), SHA-256 en Kotlin pur, hasard cryptographique (`expect`/`actual`) |
+| `shared/src/commonMain/.../jeux/bataille/Table.kt`, `SessionBataille.kt` | Partie à deux en ligne : portage de `js/table.js`, déroulement côté hôte et côté invité |
+| `shared/src/commonMain/.../liaison/` | Liaison pair-à-pair compatible avec le site : Trystero 0.27 (relais Nostr, WebRTC, poignée de main, trames) réécrit en Kotlin ; la plateforme fournit crypto, WebSocket et WebRTC (`Plateforme.kt`) |
+| `shared/src/jvmCommunMain/.../liaison/` | Partagé Android + ordinateur : crypto JCA (dont Schnorr BIP-340), WebSocket OkHttp, TURN |
+| `shared/src/commonMain/.../reseau/` | Paramètres réseau du site (APP_ID, relais) et `plateformeLiaison()` par plateforme (`expect`/`actual`, null sur iOS pour l'instant) |
 | `shared/src/commonMain/.../ui/` | Écrans Compose communs, thème « classique-moderne » (`Theme.kt`, jetons de `docs/design-system.md` du site), navigation |
 | `shared/src/{androidMain,desktopMain,iosMain}/` | Implémentations propres à chaque plateforme |
 | `androidApp/`, `desktopApp/` | Points d'entrée des applications, sans logique |
 
 ## Suivre le projet web
 
+- **WebView interdite** dans tout le projet, y compris pour la liaison réseau.
 - Chaque jeu du site est **réimplémenté** ici, pas emballé dans une WebView : règles portées en Kotlin commun, interface pensée pour l'appareil (gestes, vibrations, sons natifs, grands écrans).
-- Les **formats échangés restent compatibles** avec le site (code de partie, messages, empreinte SHA-256 : `Bataille.texteEngagement` reproduit `JSON.stringify` du site), pour qu'une partie puisse un jour réunir un joueur sur le site et un autre sur l'application. Un test vérifie l'empreinte calculée par `js/bataille.js`.
+- Les **formats échangés restent compatibles** avec le site (code de partie, messages, empreinte SHA-256 : `Bataille.texteEngagement` reproduit `JSON.stringify` du site), pour qu'une partie puisse réunir un joueur sur le site et un autre sur l'application. Un test vérifie l'empreinte calculée par `js/bataille.js`.
 - Tenir à jour `docs/suivi-board-meeting.md` (jeux et fonctions du site, état ici).
 
 ## Ajouter un jeu

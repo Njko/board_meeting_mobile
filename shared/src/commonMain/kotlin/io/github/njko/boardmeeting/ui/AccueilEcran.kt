@@ -5,6 +5,9 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -29,7 +32,7 @@ import io.github.njko.boardmeeting.jeux.Catalogue
 import io.github.njko.boardmeeting.jeux.Jeu
 
 @Composable
-fun AccueilEcran(ouvrirRegles: () -> Unit, entrainementBataille: () -> Unit) {
+fun AccueilEcran(ouvrirRegles: () -> Unit, entrainementBataille: () -> Unit, organiser: () -> Unit, rejoindre: () -> Unit) {
     Ecran(titre = "Board Meeting") {
         Accroche()
         Surtitre("Les jeux")
@@ -38,6 +41,8 @@ fun AccueilEcran(ouvrirRegles: () -> Unit, entrainementBataille: () -> Unit) {
                 jeu = jeu,
                 ouvrirRegles = ouvrirRegles,
                 entrainement = entrainementBataille,
+                organiser = organiser,
+                rejoindre = rejoindre,
             )
         }
     }
@@ -63,15 +68,16 @@ private fun Accroche() {
                 modifier = Modifier.semantics { heading() },
             )
             Text(
-                "Des classiques à jouer chacun sur son appareil, sans compte. Les parties à deux arrivent bientôt ; en attendant, entraînez-vous à placer votre flotte.",
+                "Des classiques à jouer chacun sur son appareil, sans compte. Votre adversaire peut jouer depuis l'application ou depuis le site.",
                 color = Couleurs.creme,
             )
         }
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun CarteJeu(jeu: Jeu, ouvrirRegles: () -> Unit, entrainement: () -> Unit) {
+private fun CarteJeu(jeu: Jeu, ouvrirRegles: () -> Unit, entrainement: () -> Unit, organiser: () -> Unit, rejoindre: () -> Unit) {
     Card(
         modifier = Modifier.fillMaxWidth(),
         shape = MaterialTheme.shapes.large,
@@ -87,8 +93,10 @@ private fun CarteJeu(jeu: Jeu, ouvrirRegles: () -> Unit, entrainement: () -> Uni
                 }
             }
             Text(jeu.description)
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Button(onClick = entrainement) { Text("Placer ma flotte", fontWeight = FontWeight.Bold) }
+            Button(onClick = organiser, modifier = Modifier.fillMaxWidth().height(52.dp)) { Text("Organiser une partie", fontWeight = FontWeight.Bold) }
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                OutlinedButton(onClick = rejoindre) { Text("Rejoindre", fontWeight = FontWeight.Bold) }
+                OutlinedButton(onClick = entrainement) { Text("S'entraîner", fontWeight = FontWeight.Bold) }
                 OutlinedButton(onClick = ouvrirRegles) { Text("Règles", fontWeight = FontWeight.Bold) }
             }
         }

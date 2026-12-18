@@ -6,7 +6,7 @@ Référence : [Njko/board_meeting](https://github.com/Njko/board_meeting), branc
 
 | Jeu | Site | Application |
 | --- | --- | --- |
-| Touché-coulé (bataille navale) | ✓ | règles et placement ✓, partie à deux à venir |
+| Touché-coulé (bataille navale) | ✓ | ✓ partie à deux en ligne, avec le site ou entre appareils |
 
 ## Touché-coulé : fonctions du site
 
@@ -16,9 +16,17 @@ Référence : [Njko/board_meeting](https://github.com/Njko/board_meeting), branc
 | Empreinte SHA-256 et vérification de fin de manche | `bataille.js` | ✓ même empreinte que le site |
 | Code de partie, prénoms, jetons | `partie.js` | ✓ `partie/Partie.kt` |
 | Placement de la flotte (choisir, sens, hasard, effacer, valider) | `app.js` | ✓ `ui/bataille/PlacementEcran.kt` |
-| Variantes : navires espacés, rejouer après un tir réussi | `bataille.js`, `table.js` | règles ✓, choix à l'organisation à venir |
-| Organiser / rejoindre une partie, QR code, lien | `app.js` | à venir |
-| Déroulement à deux : tour de jeu, tirs, réponses, revanche, score | `table.js` | à venir |
-| Liaison pair-à-pair (WebRTC, relais Nostr, TURN) | `liaison.js`, `relais.js`, `turn.js` | à venir (à choisir : compatible avec le site ou propre à l'application) |
+| Variantes : navires espacés, rejouer après un tir réussi | `bataille.js`, `table.js` | ✓ choisies en organisant la partie |
+| Organiser / rejoindre une partie, QR code, lien | `app.js` | ✓ code et lien (le lien collé est accepté), QR code à venir |
+| Déroulement à deux : tour de jeu, tirs, réponses, revanche, score | `table.js` | ✓ `jeux/bataille/Table.kt`, `SessionBataille.kt` (hôte et invité) |
+| Liaison pair-à-pair (WebRTC, relais Nostr, TURN) | `liaison.js`, `relais.js`, `turn.js`, `vendor/trystero.min.js` | ✓ `liaison/` : Trystero 0.27 (stratégie Nostr) réécrit en Kotlin, sans WebView ; Android et ordinateur, iOS à venir |
 | Poste de tir à manivelles, bouton Feu | `manivelle.js`, `app.js` | à venir, à repenser pour le tactile natif |
 | Bruitages, vibration au changement de tour | `son.js` | à venir (sons et retour haptique natifs) |
+
+## Liaison avec le site
+
+L'application parle exactement le protocole de Trystero 0.27 utilisé par le site : mêmes relais Nostr (`reseau/Reseau.kt` reprend `js/relais.js`), même identifiant d'application, salle `<code>-table`, mot de passe = code, mêmes messages de jeu que `js/table.js`. Les trois combinaisons ont été jouées de bout en bout (deux manches, flottes vérifiées) : site hôte et application invitée, application hôte et site invité, application contre application.
+
+À surveiller lors d'une mise à jour du site : version de `vendor/trystero.min.js` (sujets, clés, poignée de main, trames « action wire » v3), liste des relais, messages de `table.js`.
+
+Pas encore repris : reprise d'une partie après fermeture de l'application, révélation de la flotte de l'invité chez l'hôte en fin de manche.

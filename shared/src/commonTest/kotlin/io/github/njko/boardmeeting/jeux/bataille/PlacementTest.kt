@@ -18,11 +18,12 @@ class PlacementTest {
 
     @Test
     fun refusAvecRaison() {
-        val p = Placement().toucher(0).placement
-        val refus = p.toucher(2)
-        assertTrue(refus.erreur)
-        assertEquals("Impossible en C1 : il chevaucherait un autre navire.", refus.message)
-        assertEquals(p, refus.placement)
+        val p = Placement().toucher(20).placement.tourner().placement
+        val chevauche = p.toucher(0)
+        assertTrue(chevauche.erreur)
+        assertEquals("Impossible en A1 : il chevaucherait un autre navire.", chevauche.message)
+        assertEquals(p, chevauche.placement)
+        assertEquals("Impossible en A8 : le navire sortirait de la grille.", p.toucher(70).message)
     }
 
     @Test

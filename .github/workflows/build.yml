@@ -15,19 +15,19 @@ jobs:
     name: Android et ordinateur
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: 17
-      - uses: gradle/actions/setup-gradle@v4
+      - uses: gradle/actions/setup-gradle@v6
       - name: Tests communs (JVM)
         run: ./gradlew :shared:desktopTest
       - name: APK Android (debug)
         run: ./gradlew :androidApp:assembleDebug
       - name: Application ordinateur
         run: ./gradlew :desktopApp:jar
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: board-meeting-debug-apk
           path: androidApp/build/outputs/apk/debug/*.apk
@@ -37,12 +37,12 @@ jobs:
     name: iOS (compilation et tests)
     runs-on: macos-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: 17
-      - uses: gradle/actions/setup-gradle@v4
+      - uses: gradle/actions/setup-gradle@v6
       - name: Tests communs sur simulateur iOS
         run: ./gradlew :shared:iosSimulatorArm64Test
       - name: Framework iOS

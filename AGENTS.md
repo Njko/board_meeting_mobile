@@ -17,8 +17,8 @@ Board Meeting Mobile : version Kotlin Multiplateforme (Compose Multiplatform) du
 | `shared/src/commonMain/.../jeux/` | Catalogue des jeux et règles, **code pur** sans Compose ni plateforme (testé dans `commonTest`) |
 | `shared/src/commonMain/.../jeux/bataille/Bataille.kt` | Touché-coulé : portage de `js/bataille.js` (grille, flotte, tirs, empreinte, vérification) |
 | `shared/src/commonMain/.../jeux/bataille/Placement.kt` | Placement de la flotte : état et actions, chaque action renvoie un message à annoncer |
-| `shared/src/commonMain/.../partie/` | Code de partie, prénoms, jetons (`js/partie.js`), SHA-256 en Kotlin pur, hasard cryptographique (`expect`/`actual`) |
-| `shared/src/commonMain/.../jeux/bataille/Table.kt`, `SessionBataille.kt` | Partie à deux en ligne : portage de `js/table.js`, déroulement côté hôte et côté invité |
+| `shared/src/commonMain/.../partie/` | Code de partie, prénoms, jetons (`js/partie.js`), SHA-256 et QR code en Kotlin pur, hasard cryptographique et stockage local (`expect`/`actual`) |
+| `shared/src/commonMain/.../jeux/bataille/Table.kt`, `SessionBataille.kt`, `Sauvegarde.kt` | Partie à deux en ligne : portage de `js/table.js`, déroulement côté hôte et côté invité, sauvegarde pour reprendre la partie |
 | `shared/src/commonMain/.../liaison/` | Liaison pair-à-pair compatible avec le site : Trystero 0.27 (relais Nostr, WebRTC, poignée de main, trames) réécrit en Kotlin ; la plateforme fournit crypto, WebSocket et WebRTC (`Plateforme.kt`) |
 | `shared/src/jvmCommunMain/.../liaison/` | Partagé Android + ordinateur : crypto JCA (dont Schnorr BIP-340), WebSocket OkHttp, TURN |
 | `shared/src/commonMain/.../reseau/` | Paramètres réseau du site (APP_ID, relais) et `plateformeLiaison()` par plateforme (`expect`/`actual`, null sur iOS pour l'instant) |

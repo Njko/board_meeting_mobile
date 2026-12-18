@@ -9,6 +9,7 @@ import io.github.njko.boardmeeting.ui.bataille.OrganiserEcran
 import io.github.njko.boardmeeting.ui.bataille.PlacementEcran
 import io.github.njko.boardmeeting.ui.bataille.ReglesBatailleEcran
 import io.github.njko.boardmeeting.ui.bataille.RejoindreEcran
+import io.github.njko.boardmeeting.ui.bataille.Sessions
 import io.github.njko.boardmeeting.ui.bataille.TableEcran
 import kotlinx.serialization.Serializable
 
@@ -42,6 +43,8 @@ fun App() {
                     entrainementBataille = { navigation.navigate(RoutePlacementBataille) },
                     organiser = { navigation.navigate(RouteOrganiserBataille) },
                     rejoindre = { navigation.navigate(RouteRejoindreBataille) },
+                    enCours = Sessions.enCours(),
+                    reprendre = { code -> navigation.navigate(RouteTableBataille(code)) },
                 )
             }
             composable<RouteReglesBataille> {

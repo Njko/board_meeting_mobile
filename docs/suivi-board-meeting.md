@@ -17,7 +17,7 @@ Référence : [Njko/board_meeting](https://github.com/Njko/board_meeting), branc
 | Code de partie, prénoms, jetons | `partie.js` | ✓ `partie/Partie.kt` |
 | Placement de la flotte (choisir, sens, hasard, effacer, valider) | `app.js` | ✓ `ui/bataille/PlacementEcran.kt` |
 | Variantes : navires espacés, rejouer après un tir réussi | `bataille.js`, `table.js` | ✓ choisies en organisant la partie |
-| Organiser / rejoindre une partie, QR code, lien | `app.js` | ✓ code et lien (le lien collé est accepté), QR code à venir |
+| Organiser / rejoindre une partie, QR code, lien | `app.js` | ✓ code, lien (le lien collé est accepté) et QR code (`partie/Qr.kt`, Kotlin pur) |
 | Déroulement à deux : tour de jeu, tirs, réponses, revanche, score | `table.js` | ✓ `jeux/bataille/Table.kt`, `SessionBataille.kt` (hôte et invité) |
 | Liaison pair-à-pair (WebRTC, relais Nostr, TURN) | `liaison.js`, `relais.js`, `turn.js`, `vendor/trystero.min.js` | ✓ `liaison/` : Trystero 0.27 (stratégie Nostr) réécrit en Kotlin, sans WebView ; Android et ordinateur, iOS à venir |
 | Poste de tir à manivelles, bouton Feu | `manivelle.js`, `app.js` | à venir, à repenser pour le tactile natif |
@@ -29,4 +29,6 @@ L'application parle exactement le protocole de Trystero 0.27 utilisé par le sit
 
 À surveiller lors d'une mise à jour du site : version de `vendor/trystero.min.js` (sujets, clés, poignée de main, trames « action wire » v3), liste des relais, messages de `table.js`.
 
-Pas encore repris : reprise d'une partie après fermeture de l'application, révélation de la flotte de l'invité chez l'hôte en fin de manche.
+Reprise après fermeture de l'application : comme le site avec son localStorage, la partie est gardée sur l'appareil (`jeux/bataille/Sauvegarde.kt`, `partie/Stockage.kt`) ; l'accueil propose « Reprendre la partie ». Essayé : l'organisateur puis l'invité ferment en pleine manche et reprennent, la partie va au bout.
+
+Pas encore repris : scanner un QR code depuis l'application (il ouvre le site), ouverture de l'application par le lien de partie.

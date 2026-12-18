@@ -4,6 +4,7 @@ import io.github.njko.boardmeeting.partie.Sha256
 import io.github.njko.boardmeeting.partie.enHexa
 import io.github.njko.boardmeeting.partie.octetsAleatoires
 import kotlin.random.Random
+import kotlinx.serialization.Serializable
 
 /*
  * Touché-coulé (bataille navale) : grille, flotte, tirs et vérification de fin de manche.
@@ -13,6 +14,7 @@ import kotlin.random.Random
  * jusqu'à « J10 ». Un navire placé est sa case de départ (en haut ou à gauche) et son sens.
  */
 
+@Serializable
 enum class Sens(val code: String, val libelle: String) {
     HORIZONTAL("h", "horizontal"),
     VERTICAL("v", "vertical");
@@ -22,6 +24,7 @@ enum class Sens(val code: String, val libelle: String) {
 
 data class ModeleNavire(val id: String, val nom: String, val taille: Int)
 
+@Serializable
 data class Navire(val id: String, val case: Int, val sens: Sens)
 
 /**
@@ -29,8 +32,10 @@ data class Navire(val id: String, val case: Int, val sens: Sens)
  * - [ecart] : les navires ne peuvent pas se toucher, même en diagonale ;
  * - [rejouer] : un tir qui touche ou coule donne droit à un nouveau tir.
  */
+@Serializable
 data class Regles(val ecart: Boolean = false, val rejouer: Boolean = false)
 
+@Serializable
 enum class Resultat(val code: String, val libelle: String) {
     EAU("eau", "à l'eau"),
     TOUCHE("touche", "touché"),

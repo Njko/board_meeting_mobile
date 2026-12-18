@@ -5,6 +5,7 @@ import io.github.njko.boardmeeting.jeux.bataille.Bataille.FLOTTE
 import io.github.njko.boardmeeting.jeux.bataille.Bataille.NAVIRES
 import io.github.njko.boardmeeting.jeux.bataille.Bataille.TAILLE
 import io.github.njko.boardmeeting.partie.Partie
+import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
@@ -26,6 +27,7 @@ import kotlinx.serialization.json.put
  * elle est refusée.
  */
 
+@Serializable
 enum class Role(val code: String) {
     HOTE("hote"),
     INVITE("invite");
@@ -37,6 +39,7 @@ enum class Role(val code: String) {
     }
 }
 
+@Serializable
 enum class Phase(val code: String) {
     ATTENTE("attente"),
     PLACEMENT("placement"),
@@ -49,21 +52,27 @@ enum class Phase(val code: String) {
 }
 
 /** Un tir de la partie ; [resultat] null tant que la cible n'a pas répondu. */
+@Serializable
 data class Coup(val par: Role, val case: Int, val resultat: Resultat? = null, val navire: String? = null) {
     val tir: Tir get() = Tir(case, resultat, navire)
 }
 
+@Serializable
 data class Devoilement(val flotte: List<Navire>, val sel: String)
 
 /** Vérification de la flotte d'un joueur par son adversaire. */
+@Serializable
 data class Controle(val ok: Boolean, val raison: String? = null)
 
+@Serializable
 data class Joueur(val prenom: String, val jeton: String? = null)
 
 /** Tir préparé par l'invité, en attente d'être pris en compte par l'organisateur. */
+@Serializable
 data class TirPrevu(val i: Int, val case: Int)
 
 /** Ce que chaque joueur garde pour lui pendant une manche. */
+@Serializable
 data class Camp(
     val manche: Int,
     val flotte: List<Navire>? = null,
@@ -75,6 +84,7 @@ data class Camp(
 )
 
 /** La partie complète, chez l'organisateur. */
+@Serializable
 data class PartieBataille(
     val code: String,
     val regles: Regles,

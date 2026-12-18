@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Button
@@ -38,11 +39,15 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.njko.boardmeeting.jeux.bataille.Bataille
+import io.github.njko.boardmeeting.ui.QrImage
 import io.github.njko.boardmeeting.jeux.bataille.EtatSession
 import io.github.njko.boardmeeting.jeux.bataille.Liaison
 import io.github.njko.boardmeeting.jeux.bataille.Phase
 import io.github.njko.boardmeeting.jeux.bataille.Regles
 import io.github.njko.boardmeeting.jeux.bataille.Resultat
+import io.github.njko.boardmeeting.jeux.bataille.SauvegardeBataille
+import io.github.njko.boardmeeting.jeux.bataille.Sauvegardes
+import io.github.njko.boardmeeting.partie.stockageLocal
 import io.github.njko.boardmeeting.jeux.bataille.Role
 import io.github.njko.boardmeeting.jeux.bataille.SessionBataille
 import io.github.njko.boardmeeting.jeux.bataille.SessionHote
@@ -55,12 +60,33 @@ import io.github.njko.boardmeeting.ui.Ecran
 import io.github.njko.boardmeeting.ui.Surtitre
 import io.github.njko.boardmeeting.ui.Titre
 
-/** Parties en cours sur cet appareil (elles survivent aux changements d'écran, pas à l'arrêt de l'application). */
+/**
+ * Partie en cours sur cet appareil. Elle survit aux changements d'écran ; après l'arrêt de l'application,
+ * [reprendre] la rouvre depuis sa sauvegarde.
+ */
 object Sessions {
     private val parCode = mutableMapOf<String, SessionBataille>()
     var prenom: String = ""
+        get() = field.ifEmpty { enCours()?.prenom ?: "" }
 
     operator fun get(code: String) = parCode[code]
+
+    /** Partie sauvegardée sur l'appareil (la dernière ouverte), ou null. */
+    fun enCours(): SauvegardeBataille? = Sauvegardes.lire(stockageLocal())
+
+    /** Rouvre la partie sauvegardée [code] si elle n'est pas déjà ouverte ; null si elle n'existe plus. */
+    fun reprendre(code: String): SessionBataille? {
+        parCode[code]?.let { return it }
+        val s = enCours()?.takeIf { it.code == code } ?: return null
+        return ouvrir(code) {
+            salleBataille(code)?.let { salle ->
+                when (s.role) {
+                    Role.HOTE -> SessionHote(salle, code, s.prenom, s.partie!!.regles, reprise = s)
+                    Role.INVITE -> SessionInvite(salle, code, s.prenom, s.jeton!!, s.camp)
+                }
+            }
+        }
+    }
 
     fun ouvrir(code: String, creer: () -> SessionBataille?): SessionBataille? {
         parCode[code]?.let { return it }
@@ -184,7 +210,7 @@ fun RejoindreEcran(retour: () -> Unit, ouvrirTable: (String) -> Unit) {
 /** La table de jeu, pour l'organisateur comme pour l'invité. */
 @Composable
 fun TableEcran(code: String, retour: () -> Unit) {
-    val session = Sessions[code]
+    val session = remember(code) { Sessions.reprendre(code) }
     if (session == null) {
         Ecran(titre = "Touché-coulé", retour = retour) {
             Titre("Partie introuvable")
@@ -298,11 +324,13 @@ private fun Invitation(code: String) {
     val presse = LocalClipboardManager.current
     var copie by remember { mutableStateOf(false) }
     Titre("Invitez votre adversaire")
-    Text("Il ouvre l'application (« Rejoindre ») ou le site, et tape ce code :", color = Couleurs.doux)
+    Text("Il ouvre l'application (« Rejoindre ») ou le site et tape ce code, ou scanne le QR code :", color = Couleurs.doux)
     Card(colors = CardDefaults.cardColors(containerColor = Couleurs.fondClair), shape = MaterialTheme.shapes.large, modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(code, fontSize = 40.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 6.sp, fontFamily = FontFamily.Monospace)
             Text(lienPartie(code), color = Couleurs.doux, fontSize = 13.sp)
+            QrImage(lienPartie(code), "QR code pour rejoindre la partie", Modifier.widthIn(max = 240.dp).fillMaxWidth().padding(top = 8.dp))
+            Text("À scanner avec l'appareil photo : il ouvre la partie sur le site.", color = Couleurs.doux, fontSize = 13.sp)
         }
     }
     OutlinedButton(
@@ -333,7 +361,7 @@ private fun Combat(e: EtatSession, nomAdv: String, visee: Int?, aMoi: Boolean, v
     val recus = Table.tirsDe(vue.tirs, role.adversaire)
     val dernier = vue.tirs.lastOrNull { it.resultat != null }
     val flotteAdv = if (vue.phase == Phase.FIN) {
-        if (role == Role.INVITE) vue.devoileHote?.flotte else null
+        if (role == Role.INVITE) vue.devoileHote?.flotte else e.flotteInvite
     } else {
         null
     }

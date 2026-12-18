@@ -30,11 +30,21 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.njko.boardmeeting.jeux.Catalogue
 import io.github.njko.boardmeeting.jeux.Jeu
+import io.github.njko.boardmeeting.jeux.bataille.Role
+import io.github.njko.boardmeeting.jeux.bataille.SauvegardeBataille
 
 @Composable
-fun AccueilEcran(ouvrirRegles: () -> Unit, entrainementBataille: () -> Unit, organiser: () -> Unit, rejoindre: () -> Unit) {
+fun AccueilEcran(
+    ouvrirRegles: () -> Unit,
+    entrainementBataille: () -> Unit,
+    organiser: () -> Unit,
+    rejoindre: () -> Unit,
+    enCours: SauvegardeBataille? = null,
+    reprendre: (String) -> Unit = {},
+) {
     Ecran(titre = "Board Meeting") {
         Accroche()
+        enCours?.let { PartieEnCours(it) { reprendre(it.code) } }
         Surtitre("Les jeux")
         Catalogue.JEUX.forEach { jeu ->
             CarteJeu(
@@ -44,6 +54,21 @@ fun AccueilEcran(ouvrirRegles: () -> Unit, entrainementBataille: () -> Unit, org
                 organiser = organiser,
                 rejoindre = rejoindre,
             )
+        }
+    }
+}
+
+/** La dernière partie en ligne, gardée sur l'appareil : on peut y revenir après avoir fermé l'application. */
+@Composable
+private fun PartieEnCours(s: SauvegardeBataille, reprendre: () -> Unit) {
+    Card(colors = CardDefaults.cardColors(containerColor = Couleurs.fondClair), shape = MaterialTheme.shapes.large, modifier = Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("Partie en cours", fontWeight = FontWeight.Bold, modifier = Modifier.semantics { heading() })
+            Text(
+                "Touché-coulé, code ${s.code} : " + if (s.role == Role.HOTE) "vous l'organisez." else "vous êtes invité.",
+                color = Couleurs.doux,
+            )
+            Button(onClick = reprendre, modifier = Modifier.fillMaxWidth().height(52.dp)) { Text("Reprendre la partie", fontWeight = FontWeight.Bold) }
         }
     }
 }

@@ -8,7 +8,7 @@ import io.github.njko.boardmeeting.liaison.PrisesOkHttp
 import io.github.njko.boardmeeting.liaison.RtcAndroid
 import io.github.njko.boardmeeting.liaison.TurnMetered
 
-/** À appeler au lancement de l'application (MainActivity) : WebRTC a besoin du contexte. */
+/** À appeler au lancement de l'application (MainActivity) : WebRTC et le stockage des parties ont besoin du contexte. */
 object ReseauAndroid {
     internal var contexte: Context? = null
 

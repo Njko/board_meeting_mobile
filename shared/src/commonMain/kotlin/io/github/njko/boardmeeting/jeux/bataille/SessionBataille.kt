@@ -3,6 +3,8 @@ package io.github.njko.boardmeeting.jeux.bataille
 import io.github.njko.boardmeeting.liaison.Salle
 import io.github.njko.boardmeeting.liaison.jsonJs
 import io.github.njko.boardmeeting.partie.Partie
+import io.github.njko.boardmeeting.partie.Stockage
+import io.github.njko.boardmeeting.partie.stockageLocal
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -40,11 +42,13 @@ data class EtatSession(
     /** Dernier message à annoncer (région live). */
     val message: String = "",
     val erreur: Boolean = false,
+    /** Côté hôte, en fin de manche : la flotte que l'invité a dévoilée (l'invité la lit dans [vue]). */
+    val flotteInvite: List<Navire>? = null,
 )
 
 private val MESSAGES_INVITE = listOf("pret", "tir", "reponse", "devoile")
 
-abstract class SessionBataille(protected val salle: Salle, initial: EtatSession) {
+abstract class SessionBataille(protected val salle: Salle, initial: EtatSession, private val stockage: Stockage?) {
     @OptIn(ExperimentalCoroutinesApi::class)
     protected val boucle = CoroutineScope(SupervisorJob() + Dispatchers.Default.limitedParallelism(1))
     protected val _etat = MutableStateFlow(initial)
@@ -75,6 +79,13 @@ abstract class SessionBataille(protected val salle: Salle, initial: EtatSession)
         apresValidation()
     }
 
+    /** Ce qu'il faut garder pour reprendre la partie après la fermeture de l'application. */
+    protected abstract fun sauvegarde(): SauvegardeBataille
+
+    protected fun sauver() {
+        Sauvegardes.ecrire(stockage, sauvegarde())
+    }
+
     protected abstract fun apresValidation()
     abstract fun tirer(case: Int)
     open fun revanche() {}
@@ -88,10 +99,16 @@ abstract class SessionBataille(protected val salle: Salle, initial: EtatSession)
 }
 
 /** Organisateur : tient la partie, l'envoie à son invité à chaque changement. */
-class SessionHote(salle: Salle, code: String, prenom: String, regles: Regles) :
-    SessionBataille(salle, initialHote(code, prenom, regles)) {
+class SessionHote(
+    salle: Salle,
+    code: String,
+    prenom: String,
+    regles: Regles,
+    reprise: SauvegardeBataille? = null,
+    stockage: Stockage? = stockageLocal(),
+) : SessionBataille(salle, initialHote(code, prenom, regles, reprise), stockage) {
 
-    private var partie = Table.nouvellePartie(code, prenom, regles)
+    private var partie = reprise?.partie ?: Table.nouvellePartie(code, prenom, regles)
     private var invite: String? = null
     private var dernier: String? = null
 
@@ -107,7 +124,10 @@ class SessionHote(salle: Salle, code: String, prenom: String, regles: Regles) :
             }
         }
         salle.demarrer()
+        sauver()
     }
+
+    override fun sauvegarde() = SauvegardeBataille(Role.HOTE, partie.code, partie.hote.prenom, _etat.value.camp, partie = partie)
 
     private fun bonjour(d: JsonElement, pair: String) {
         val o = d as? JsonObject ?: return
@@ -171,11 +191,13 @@ class SessionHote(salle: Salle, code: String, prenom: String, regles: Regles) :
             it.copy(
                 vue = Table.vue(partie),
                 camp = camp,
+                flotteInvite = partie.devoile[Role.INVITE]?.flotte?.takeIf { partie.phase == Phase.FIN && it.isNotEmpty() },
                 placement = if (it.camp.manche != camp.manche) nouveauPlacement(partie.regles) else it.placement,
             )
         }
         publier(liaison)
         diffuser()
+        sauver()
     }
 
     private fun publier(liaison: Liaison? = null) {
@@ -212,16 +234,23 @@ class SessionHote(salle: Salle, code: String, prenom: String, regles: Regles) :
     }
 
     private companion object {
-        fun initialHote(code: String, prenom: String, regles: Regles): EtatSession {
-            val partie = Table.nouvellePartie(code, prenom, regles)
-            return EtatSession(Role.HOTE, code, Table.vue(partie), Camp(1), Placement(regles = regles))
+        fun initialHote(code: String, prenom: String, regles: Regles, reprise: SauvegardeBataille?): EtatSession {
+            val partie = reprise?.partie ?: Table.nouvellePartie(code, prenom, regles)
+            val camp = reprise?.camp?.takeIf { it.manche == partie.manche } ?: Camp(partie.manche)
+            return EtatSession(Role.HOTE, code, Table.vue(partie), camp, Placement(regles = partie.regles))
         }
     }
 }
 
 /** Invité : se présente à l'organisateur, suit son état, lui envoie ce qu'il attend. */
-class SessionInvite(salle: Salle, code: String, private val prenom: String, private val jeton: String = Partie.nouveauJeton()) :
-    SessionBataille(salle, EtatSession(Role.INVITE, code, null, Camp(0), Placement())) {
+class SessionInvite(
+    salle: Salle,
+    code: String,
+    private val prenom: String,
+    private val jeton: String = Partie.nouveauJeton(),
+    camp: Camp = Camp(0),
+    stockage: Stockage? = stockageLocal(),
+) : SessionBataille(salle, EtatSession(Role.INVITE, code, null, camp, Placement()), stockage) {
 
     private var hote: String? = null
 
@@ -257,7 +286,10 @@ class SessionInvite(salle: Salle, code: String, private val prenom: String, priv
             }
         }
         salle.demarrer()
+        sauver()
     }
+
+    override fun sauvegarde() = SauvegardeBataille(Role.INVITE, _etat.value.code, prenom, _etat.value.camp, jeton = jeton)
 
     /** Envoie à l'organisateur ce que l'état reçu ne montre pas encore, et vérifie sa flotte en fin de manche. */
     private fun synchro() {
@@ -271,6 +303,7 @@ class SessionInvite(salle: Salle, code: String, private val prenom: String, priv
             camp = camp.copy(verifAdv = Table.verifier(dh, camp.empreinteAdv, Table.tirsDe(vue.tirs, Role.INVITE), vue.regles))
         }
         _etat.update { it.copy(camp = camp) }
+        sauver()
         val cible = hote ?: return
         for ((type, d) in Table.messagesInvite(vue, camp)) salle.envoyer(type, d, cible)
     }

@@ -1,6 +1,14 @@
 package io.github.njko.boardmeeting.ui
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
@@ -25,6 +33,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
@@ -84,4 +93,40 @@ fun Titre(texte: String) {
         fontWeight = FontWeight.ExtraBold,
         modifier = Modifier.semantics { heading() },
     )
+}
+
+/**
+ * Écran de jeu : rien ne défile (règle du projet). Barre du haut compacte (retour, titre, [actions]) et
+ * [contenu] qui reçoit toute la place restante ; à lui de tout faire tenir, en portrait comme en paysage.
+ */
+@Composable
+fun EcranJeu(
+    titre: String,
+    retour: (() -> Unit)? = null,
+    actions: @Composable RowScope.() -> Unit = {},
+    contenu: @Composable BoxScope.() -> Unit,
+) {
+    Column(
+        Modifier
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.background)
+            .windowInsetsPadding(WindowInsets.safeDrawing),
+    ) {
+        Row(
+            Modifier.fillMaxWidth().height(52.dp).padding(horizontal = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (retour != null) TextButton(onClick = retour) { Text("‹ Retour") }
+            Text(
+                titre,
+                fontWeight = FontWeight.Bold,
+                fontSize = 18.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f).padding(horizontal = 8.dp).semantics { heading() },
+            )
+            actions()
+        }
+        Box(Modifier.fillMaxWidth().weight(1f), content = contenu)
+    }
 }

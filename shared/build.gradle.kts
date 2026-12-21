@@ -70,6 +70,10 @@ kotlin {
             implementation(libs.webrtc.android)
             implementation(libs.kotlinx.coroutines.android)
         }
+        // Captures des écrans de jeu (CapturesTest) : rendu Skia hors écran.
+        getByName("desktopTest").dependencies {
+            implementation(compose.desktop.currentOs)
+        }
         getByName("desktopMain").dependencies {
             // WebRTC natif : bibliothèque Java et ses binaires pour chaque système.
             val webrtc = "dev.onvoid.webrtc:webrtc-java:${libs.versions.webrtc.java.get()}"

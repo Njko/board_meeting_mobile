@@ -20,8 +20,9 @@ Référence : [Njko/board_meeting](https://github.com/Njko/board_meeting), branc
 | Organiser / rejoindre une partie, QR code, lien | `app.js` | ✓ code, lien (le lien collé est accepté) et QR code (`partie/Qr.kt`, Kotlin pur) |
 | Déroulement à deux : tour de jeu, tirs, réponses, revanche, score | `table.js` | ✓ `jeux/bataille/Table.kt`, `SessionBataille.kt` (hôte et invité) |
 | Liaison pair-à-pair (WebRTC, relais Nostr, TURN) | `liaison.js`, `relais.js`, `turn.js`, `vendor/trystero.min.js` | ✓ `liaison/` : Trystero 0.27 (stratégie Nostr) réécrit en Kotlin, sans WebView ; Android et ordinateur, iOS à venir |
-| Poste de tir à manivelles, bouton Feu | `manivelle.js`, `app.js` | à venir, à repenser pour le tactile natif |
-| Bruitages, vibration au changement de tour | `son.js` | à venir (sons et retour haptique natifs) |
+| Poste de tir à manivelles, compteurs à tambour, bouton Feu | `manivelle.js`, `app.js` | ✓ `jeux/bataille/Manivelle.kt` (mêmes tests), `ui/bataille/PosteTir.kt` ; on vise aussi au doigt sur le radar (loupe) |
+| Bruitages, vibration au changement de tour | `son.js` | ✓ `son/Son.kt` : mêmes sons synthétisés (cliquet, boum, cloche) + plouf et impact, haptique native ; iOS muet pour l'instant |
+| Écran de combat (deux grilles, historique) | `app.js` | repensé sans défilement : trois vues au choix (radar et vignette, radar ou flotte qui suit le tour, les deux plateaux), tableau des navires en silhouettes, onde sur le dernier tir ; pas d'historique des tirs |
 
 ## Liaison avec le site
 

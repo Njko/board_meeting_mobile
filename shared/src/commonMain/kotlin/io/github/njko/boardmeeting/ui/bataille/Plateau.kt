@@ -51,6 +51,14 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.zIndex
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.unit.TextUnit
 import kotlin.math.floor
 import kotlin.math.roundToInt
 import io.github.njko.boardmeeting.jeux.bataille.Bataille
@@ -77,48 +85,74 @@ data class CaseVue(
  */
 class Mire(val visee: Int?, val glisser: (Int) -> Unit)
 
-private val MARGE = 8.dp
-private val ECART = 2.dp
 private val CASE_LOUPE = 30.dp
 private val LARGEUR_LOUPE = CASE_LOUPE * 3 + 16.dp
 private val HAUTEUR_LOUPE = CASE_LOUPE * 3 + 44.dp
 
 /**
  * Plateau bleu nuit 10 × 10, en-têtes A–J et 1–10. Chaque case est un bouton nommé (« B5 : touché »).
- * [cerclee] : plateau cerclé d'or (c'est à vous de jouer). [mire] : visée au doigt (voir [Mire]).
+ * Le plateau est carré et prend la taille que lui donne [modifier] (il ne fait jamais défiler l'écran) ;
+ * en petit, marges, coins et lettres se réduisent avec les cases.
+ * [cerclee] : plateau cerclé d'or (c'est à vous de jouer). [mire] : case pointée, éclairée avec sa ligne et
+ * sa colonne ; si le plateau est [jouable], on vise aussi au doigt (voir [Mire]).
+ * [impact] : case du dernier tir, marquée d'une onde quand elle change.
  */
 @Composable
-fun Plateau(case: (Int) -> CaseVue, jouable: Boolean, toucher: (Int) -> Unit, cerclee: Boolean = false, mire: Mire? = null) {
-    val avecMire = jouable && mire != null
+fun Plateau(
+    case: (Int) -> CaseVue,
+    jouable: Boolean,
+    toucher: (Int) -> Unit,
+    cerclee: Boolean = false,
+    mire: Mire? = null,
+    modifier: Modifier = Modifier.fillMaxWidth(),
+    impact: Int? = null,
+) {
+    val avecGeste = jouable && mire != null
     val haptique = LocalHapticFeedback.current
     var survol by remember { mutableStateOf<Int?>(null) }
     var doigt by remember { mutableStateOf(Offset.Zero) }
-    var largeur by remember { mutableStateOf(0) }
     val toucherActuel by rememberUpdatedState(toucher)
     val mireActuelle by rememberUpdatedState(mire)
-    // Case éclairée par la mire : celle sous le doigt, sinon la case visée.
-    val sousDoigt = if (avecMire) survol else null
-    val cible = if (avecMire) sousDoigt ?: mire?.visee else null
+    // Case éclairée par la mire : celle sous le doigt, sinon la case pointée.
+    val sousDoigt = if (avecGeste) survol else null
+    val cible = sousDoigt ?: mire?.visee
     val ligneCible = cible?.div(Bataille.TAILLE)
     val colonneCible = cible?.rem(Bataille.TAILLE)
+    // Onde du dernier tir : rejouée chaque fois que la case change.
+    val onde = remember { Animatable(1f) }
+    LaunchedEffect(impact) {
+        if (impact != null) {
+            onde.snapTo(0f)
+            onde.animateTo(1f, tween(900))
+        }
+    }
 
-    Box(Modifier.fillMaxWidth().onSizeChanged { largeur = it.width }) {
+    BoxWithConstraints(modifier.aspectRatio(1f)) {
+        val petit = maxWidth < 260.dp
+        val marge = if (petit) 4.dp else 8.dp
+        val ecart = if (petit) 1.dp else 2.dp
+        val pasDp = (maxWidth - marge * 2 + ecart) / (Bataille.TAILLE + 1)
+        val coin = if (petit) 3.dp else 5.dp
+        val police = (pasDp.value * 0.5f).coerceIn(5f, 14f).sp
+        val largeur = constraints.maxWidth
+        // En vignette, les cases sont trop petites pour lire A–J et 1–10 : les en-têtes restent vides.
+        val avecEntetes = pasDp >= 14.dp
         Column(
             modifier = Modifier
-                .fillMaxWidth()
-                .background(Couleurs.plateau, RoundedCornerShape(18.dp))
-                .border(3.dp, if (cerclee) Couleurs.or else Couleurs.plateau, RoundedCornerShape(18.dp))
-                .pointerInput(avecMire) {
-                    if (!avecMire) return@pointerInput
+                .fillMaxSize()
+                .background(Couleurs.plateau, RoundedCornerShape(if (petit) 10.dp else 18.dp))
+                .border(if (petit) 2.dp else 3.dp, if (cerclee) Couleurs.or else Couleurs.plateau, RoundedCornerShape(if (petit) 10.dp else 18.dp))
+                .pointerInput(avecGeste) {
+                    if (!avecGeste) return@pointerInput
                     awaitEachGesture {
                         val appui = awaitFirstDown()
                         appui.consume()
                         // Toutes les lignes ont la hauteur d'une colonne : en-tête + 10 cases de même pas.
-                        val marge = MARGE.toPx()
-                        val pas = (size.width - 2 * marge + ECART.toPx()) / (Bataille.TAILLE + 1)
+                        val m = marge.toPx()
+                        val pas = (size.width - 2 * m + ecart.toPx()) / (Bataille.TAILLE + 1)
                         fun caseEn(p: Offset): Int {
-                            val colonne = (floor((p.x - marge) / pas).toInt() - 1).coerceIn(0, Bataille.TAILLE - 1)
-                            val ligne = (floor((p.y - marge) / pas).toInt() - 1).coerceIn(0, Bataille.TAILLE - 1)
+                            val colonne = (floor((p.x - m) / pas).toInt() - 1).coerceIn(0, Bataille.TAILLE - 1)
+                            val ligne = (floor((p.y - m) / pas).toInt() - 1).coerceIn(0, Bataille.TAILLE - 1)
                             return ligne * Bataille.TAILLE + colonne
                         }
                         var courante = caseEn(appui.position)
@@ -148,34 +182,58 @@ fun Plateau(case: (Int) -> CaseVue, jouable: Boolean, toucher: (Int) -> Unit, ce
                         }
                     }
                 }
-                .padding(MARGE),
-            verticalArrangement = Arrangement.spacedBy(ECART),
+                .drawWithContent {
+                    drawContent()
+                    val m = marge.toPx()
+                    val pas = (size.width - 2 * m + ecart.toPx()) / (Bataille.TAILLE + 1)
+                    fun centre(n: Int) = Offset(
+                        m + pas * (n % Bataille.TAILLE + 1) + (pas - ecart.toPx()) / 2f,
+                        m + pas * (n / Bataille.TAILLE + 1) + (pas - ecart.toPx()) / 2f,
+                    )
+                    // Réticule sur la case pointée.
+                    cible?.let { n ->
+                        val c = centre(n)
+                        val d = pas * 0.36f
+                        val trait = if (petit) 1.5.dp.toPx() else 2.dp.toPx()
+                        drawLine(Couleurs.or, Offset(c.x - d, c.y), Offset(c.x + d, c.y), trait)
+                        drawLine(Couleurs.or, Offset(c.x, c.y - d), Offset(c.x, c.y + d), trait)
+                        drawCircle(Couleurs.or, d * 0.7f, c, style = Stroke(trait))
+                    }
+                    // Onde du dernier tir.
+                    if (impact != null && onde.value < 1f) {
+                        val p = onde.value
+                        drawCircle(Couleurs.or.copy(alpha = 1f - p), pas * (0.4f + 1.6f * p), centre(impact), style = Stroke(3.dp.toPx() * (1f - p) + 1f))
+                    }
+                }
+                .padding(marge),
+            verticalArrangement = Arrangement.spacedBy(ecart),
         ) {
-            Row(horizontalArrangement = Arrangement.spacedBy(ECART)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(ecart)) {
                 Spacer(Modifier.weight(1f))
-                Bataille.LETTRES.forEachIndexed { i, lettre -> Entete("$lettre", Modifier.weight(1f), actif = i == colonneCible) }
+                Bataille.LETTRES.forEachIndexed { i, lettre -> Entete(if (avecEntetes) "$lettre" else "", Modifier.weight(1f), actif = i == colonneCible, police = police) }
             }
             for (ligne in 0 until Bataille.TAILLE) {
-                Row(horizontalArrangement = Arrangement.spacedBy(ECART), verticalAlignment = Alignment.CenterVertically) {
-                    Entete("${ligne + 1}", Modifier.weight(1f), actif = ligne == ligneCible)
+                Row(horizontalArrangement = Arrangement.spacedBy(ecart), verticalAlignment = Alignment.CenterVertically) {
+                    Entete(if (avecEntetes) "${ligne + 1}" else "", Modifier.weight(1f), actif = ligne == ligneCible, police = police)
                     for (colonne in 0 until Bataille.TAILLE) {
                         val n = ligne * Bataille.TAILLE + colonne
                         val v = case(n)
                         val dansMire = cible != null && n != cible && (ligne == ligneCible || colonne == colonneCible)
                         val sousLeDoigt = n == sousDoigt
+                        val forme = RoundedCornerShape(coin)
                         Box(
                             modifier = Modifier
                                 .weight(1f)
                                 .aspectRatio(1f)
-                                .background(if (v.choisie) Couleurs.or else v.fond, RoundedCornerShape(5.dp))
-                                .then(if (dansMire) Modifier.background(Couleurs.mireTrait, RoundedCornerShape(5.dp)) else Modifier)
+                                .background(if (v.choisie) Couleurs.or else v.fond, forme)
+                                .then(if (dansMire) Modifier.background(Couleurs.mireTrait, forme) else Modifier)
                                 .border(
-                                    if (sousLeDoigt) 3.dp else if (v.contour != null) 2.dp else 1.dp,
+                                    if (sousLeDoigt) 3.dp else if (v.contour != null) 2.dp else if (petit) 0.5.dp else 1.dp,
                                     if (sousLeDoigt) Couleurs.or else v.contour ?: if (jouable) Couleurs.caseJouable else Couleurs.merBord,
-                                    RoundedCornerShape(5.dp),
+                                    forme,
                                 )
                                 .then(
-                                    if (avecMire) {
+                                    if (avecGeste) {
                                         // Le geste est porté par la grille ; les lecteurs d'écran gardent une action par case.
                                         Modifier.semantics { onClick { toucher(n); true } }
                                     } else {
@@ -190,7 +248,7 @@ fun Plateau(case: (Int) -> CaseVue, jouable: Boolean, toucher: (Int) -> Unit, ce
                             contentAlignment = Alignment.Center,
                         ) {
                             if (v.texte.isNotEmpty()) {
-                                Text(v.texte, color = if (v.choisie) Couleurs.texte else v.couleurTexte, fontWeight = FontWeight.Bold, fontSize = 14.sp, modifier = Modifier.clearAndSetSemantics { })
+                                Text(v.texte, color = if (v.choisie) Couleurs.texte else v.couleurTexte, fontWeight = FontWeight.Bold, fontSize = police, modifier = Modifier.clearAndSetSemantics { })
                             }
                         }
                     }
@@ -272,14 +330,16 @@ private fun Loupe(n: Int, case: (Int) -> CaseVue, doigt: Offset, largeur: Int) {
 }
 
 @Composable
-private fun Entete(texte: String, modifier: Modifier, actif: Boolean = false) {
+private fun Entete(texte: String, modifier: Modifier, actif: Boolean = false, police: TextUnit = 12.sp) {
     Box(modifier.aspectRatio(1f).clearAndSetSemantics { }, contentAlignment = Alignment.Center) {
         Text(
             texte,
             color = if (actif) Couleurs.or else Couleurs.enteteGrille,
-            fontSize = if (actif) 15.sp else 12.sp,
+            fontSize = if (actif) police * 1.2f else police * 0.9f,
             fontWeight = if (actif) FontWeight.ExtraBold else FontWeight.Bold,
             textAlign = TextAlign.Center,
+            maxLines = 1,
+            softWrap = false,
         )
     }
 }
@@ -304,7 +364,7 @@ fun caseTir(n: Int, mesTirs: List<Coup>, viseeLocale: Int?, flotteAdverse: List<
         }
         t != null || n == viseeLocale -> CaseVue(Couleurs.merBord, "$nom : tir envoyé, réponse en cours", "…")
         revele != null -> CaseVue(Couleurs.acier, "$nom : ${nomNavire(revele.id)} non trouvé", couleurTexte = Couleurs.texte)
-        else -> CaseVue(Couleurs.mer, if (n == visee) "$nom, visée : touchez à nouveau pour tirer" else nom, choisie = n == visee)
+        else -> CaseVue(Couleurs.mer, if (n == visee) "$nom, pointée" else nom, contour = if (n == visee) Couleurs.or else null)
     }
 }
 
@@ -324,53 +384,4 @@ fun caseFlotte(n: Int, flotte: List<Navire>, recus: List<Coup>, dernier: Int?): 
         navire != null -> CaseVue(Couleurs.acier, "$nom : ${nomNavire(navire.id)}", contour = contour)
         else -> CaseVue(Couleurs.mer, nom)
     }
-}
-
-/**
- * Placement de la flotte : choix du navire, sens, hasard, effacer, et la grille. Toucher un navire placé
- * le choisit ; toucher une case y pose la proue du navire choisi.
- */
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-fun PanneauPlacement(placement: Placement, agir: ((Placement) -> Placement.Etape) -> Unit) {
-    Text(
-        "Choisissez un navire, puis touchez la case de sa proue (en haut ou à gauche). Touchez un navire placé pour le déplacer.",
-        color = Couleurs.doux,
-    )
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Bataille.FLOTTE.forEach { modele ->
-            val place = placement.estPlace(modele.id)
-            FilterChip(
-                selected = placement.choisi == modele.id,
-                onClick = { agir { it.choisir(modele.id) } },
-                label = { Text("${modele.nom} · ${modele.taille}${if (place) " ✓" else ""}") },
-                modifier = Modifier.semantics {
-                    contentDescription = "${modele.nom}, ${modele.taille} cases${if (place) ", placé" else ""}"
-                },
-            )
-        }
-    }
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        OutlinedButton(onClick = { agir { it.tourner() } }) {
-            Text("Sens : ${placement.sens.libelle} ${if (placement.sens.code == "h") "⟷" else "↕"}", fontWeight = FontWeight.Bold)
-        }
-        OutlinedButton(onClick = { agir { it.auHasard() } }) { Text("Au hasard", fontWeight = FontWeight.Bold) }
-        OutlinedButton(onClick = { agir { it.effacer() } }, enabled = placement.brouillon.isNotEmpty()) {
-            Text("Tout effacer", fontWeight = FontWeight.Bold)
-        }
-    }
-    val occupation = placement.occupation
-    Plateau(
-        case = { n ->
-            val navire = occupation[n]
-            val nom = Bataille.nomCase(n)
-            CaseVue(
-                fond = if (navire != null) Couleurs.acier else Couleurs.mer,
-                description = navire?.let { "$nom : ${nomNavire(it.id)}" } ?: nom,
-                choisie = navire != null && navire.id == placement.choisi,
-            )
-        },
-        jouable = true,
-        toucher = { n -> agir { it.toucher(n) } },
-    )
 }

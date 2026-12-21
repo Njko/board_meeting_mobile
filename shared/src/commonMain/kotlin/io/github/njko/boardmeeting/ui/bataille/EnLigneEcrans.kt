@@ -209,7 +209,10 @@ fun RejoindreEcran(retour: () -> Unit, ouvrirTable: (String) -> Unit) {
     }
 }
 
-/** La table de jeu, pour l'organisateur comme pour l'invité. */
+/**
+ * La table de jeu, pour l'organisateur comme pour l'invité. Connexion et invitation sont des écrans
+ * ordinaires ; dès le placement de la flotte, c'est l'écran de jeu sans défilement ([TableJeu]).
+ */
 @Composable
 fun TableEcran(code: String, retour: () -> Unit) {
     val session = remember(code) { Sessions.reprendre(code) }
@@ -221,81 +224,14 @@ fun TableEcran(code: String, retour: () -> Unit) {
         return
     }
     val e by session.etat.collectAsState()
-    var visee by remember { mutableStateOf<Int?>(null) }
     val vue = e.vue
-    val adv = e.role.adversaire
-    val nomAdv = vue?.prenom(adv)
-    val aMoi = vue != null && vue.phase == Phase.COMBAT && Table.aQui(vue) == e.role && e.camp.tir == null
-    val dejaVisee: (Int) -> Boolean = { c -> vue == null || e.camp.tir?.case == c || Table.tirsDe(vue.tirs, e.role).any { it.case == c } }
-    val viseeValide = visee?.takeIf { !dejaVisee(it) }
-    val haptique = LocalHapticFeedback.current
-    val feu: (Int) -> Unit = { c ->
-        haptique.performHapticFeedback(HapticFeedbackType.Confirm)
-        session.tirer(c)
-        visee = null
+    if (vue != null && vue.phase != Phase.ATTENTE) {
+        TableJeu(session, e, retour)
+        return
     }
-    // Toucher une case la vise ; toucher à nouveau la case visée tire. Une case déjà visée est refusée.
-    val toucherCase: (Int) -> Unit = { n ->
-        when {
-            !aMoi -> {}
-            dejaVisee(n) -> haptique.performHapticFeedback(HapticFeedbackType.Reject)
-            n == viseeValide -> feu(n)
-            else -> {
-                visee = n
-                haptique.performHapticFeedback(HapticFeedbackType.SegmentTick)
-            }
-        }
-    }
-    // Lâcher après avoir glissé vise la case, sans jamais tirer.
-    val glisserVers: (Int) -> Unit = { n ->
-        if (dejaVisee(n)) haptique.performHapticFeedback(HapticFeedbackType.Reject) else visee = n
-    }
-
-    Ecran(
-        titre = "Touché-coulé",
-        retour = retour,
-        basDePage = {
-            val bouton: (@Composable () -> Unit)? = when {
-                vue == null -> null
-                vue.phase == Phase.PLACEMENT && e.camp.flotte == null -> {
-                    {
-                        val r = e.placement.restants
-                        Button(onClick = session::valider, enabled = e.placement.complet, modifier = Modifier.fillMaxWidth().height(56.dp)) {
-                            Text(if (e.placement.complet) "Valider ma flotte" else "Encore $r navire${if (r > 1) "s" else ""} à placer", fontWeight = FontWeight.Bold, fontSize = 17.sp)
-                        }
-                    }
-                }
-                vue.phase == Phase.COMBAT -> {
-                    {
-                        Button(
-                            onClick = { viseeValide?.let(feu) },
-                            enabled = aMoi && viseeValide != null,
-                            modifier = Modifier.fillMaxWidth().height(56.dp),
-                        ) {
-                            Text(
-                                when {
-                                    !aMoi -> if (e.camp.tir != null || Table.tirEnAttente(vue.tirs)?.par == e.role) "Tir envoyé…" else "${nomAdv ?: "L'adversaire"} vise…"
-                                    viseeValide == null -> "À vous : visez une case"
-                                    else -> "Feu sur ${Bataille.nomCase(viseeValide)} !"
-                                },
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 17.sp,
-                            )
-                        }
-                    }
-                }
-                vue.phase == Phase.FIN && e.role == Role.HOTE -> {
-                    { Button(onClick = session::revanche, modifier = Modifier.fillMaxWidth().height(56.dp)) { Text("Revanche", fontWeight = FontWeight.Bold, fontSize = 17.sp) } }
-                }
-                else -> null
-            }
-            if (bouton != null) {
-                Box(Modifier.fillMaxWidth().background(Couleurs.fond).navigationBarsPadding().padding(16.dp), contentAlignment = Alignment.Center) { bouton() }
-            }
-        },
-    ) {
-        Surtitre("Partie $code${vue?.let { " · manche ${it.manche}" } ?: ""}")
-        Pastille(e, nomAdv)
+    Ecran(titre = "Touché-coulé", retour = retour) {
+        Surtitre("Partie $code")
+        Pastille(e, vue?.prenom(e.role.adversaire))
         when {
             e.liaison == Liaison.PLEIN && vue == null -> {
                 Titre("Partie complète")
@@ -305,23 +241,7 @@ fun TableEcran(code: String, retour: () -> Unit) {
                 Titre("Connexion à la partie…")
                 Text("L'organisateur doit garder la partie ouverte sur son appareil.", color = Couleurs.doux)
             }
-            vue.phase == Phase.ATTENTE -> Invitation(code)
-            vue.phase == Phase.PLACEMENT && e.camp.flotte == null -> {
-                Titre("Placez votre flotte")
-                PanneauPlacement(e.placement) { session.placer(it) }
-                RappelRegles(vue.regles)
-            }
-            vue.phase == Phase.PLACEMENT -> {
-                val pret = vue.empreintes.containsKey(adv)
-                Titre("Flotte prête")
-                Text(if (pret) "${nomAdv ?: "Votre adversaire"} est prêt·e." else "${nomAdv ?: "Votre adversaire"} place sa flotte…", fontWeight = FontWeight.Bold)
-                Text(
-                    if (vue.empreintes.containsKey(e.role)) "Votre flotte est enregistrée : la bataille commence dès que les deux flottes sont prêtes." else "Envoi de votre flotte…",
-                    color = Couleurs.doux,
-                )
-                Plateau({ caseFlotte(it, e.camp.flotte!!, emptyList(), null) }, jouable = false, toucher = {})
-            }
-            else -> Combat(e, nomAdv ?: "Adversaire", visee = viseeValide, aMoi = aMoi, toucher = toucherCase, glisser = glisserVers)
+            else -> Invitation(code)
         }
         Text(
             e.message,
@@ -363,92 +283,4 @@ private fun Invitation(code: String) {
         modifier = Modifier.fillMaxWidth().height(48.dp),
     ) { Text(if (copie) "Lien copié ✓" else "Copier le lien", fontWeight = FontWeight.Bold) }
     Text("Gardez cet écran ouvert : la partie vit sur votre appareil.", color = Couleurs.doux)
-}
-
-@Composable
-private fun RappelRegles(r: Regles) {
-    val lignes = buildList {
-        add("Grille 10 × 10, cinq navires.")
-        add(if (r.ecart) "Navires espacés : ils ne se touchent pas, même en diagonale." else "Les navires peuvent se toucher.")
-        add(if (r.rejouer) "Un tir réussi donne un nouveau tir." else "Un tir par tour.")
-    }
-    Text(lignes.joinToString(" "), color = Couleurs.doux, fontSize = 14.sp)
-}
-
-@Composable
-private fun Combat(e: EtatSession, nomAdv: String, visee: Int?, aMoi: Boolean, toucher: (Int) -> Unit, glisser: (Int) -> Unit) {
-    val vue = e.vue!!
-    val role = e.role
-    val mesTirs = Table.tirsDe(vue.tirs, role)
-    val recus = Table.tirsDe(vue.tirs, role.adversaire)
-    val dernier = vue.tirs.lastOrNull { it.resultat != null }
-    val flotteAdv = if (vue.phase == Phase.FIN) {
-        if (role == Role.INVITE) vue.devoileHote?.flotte else e.flotteInvite
-    } else {
-        null
-    }
-
-    if (vue.phase == Phase.FIN) {
-        val gagne = vue.gagnant == role
-        Titre(if (gagne) "Victoire !" else "Défaite")
-        Card(colors = CardDefaults.cardColors(containerColor = Couleurs.fondClair), shape = MaterialTheme.shapes.large, modifier = Modifier.fillMaxWidth()) {
-            Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(if (gagne) "🏆 Vous avez coulé toute la flotte !" else "⚓ $nomAdv a coulé votre flotte.", fontWeight = FontWeight.Bold, fontSize = 18.sp)
-                Score(e, nomAdv)
-                if (vue.anomalie) Text("Manche arrêtée : des réponses impossibles ont été données.", color = Couleurs.danger)
-                val v = e.camp.verifAdv
-                when {
-                    v == null -> Text("En attente de la flotte de $nomAdv pour vérifier ses réponses…", color = Couleurs.doux)
-                    v.ok -> Text("✓ Flotte de $nomAdv vérifiée : toutes ses réponses étaient justes.", color = Couleurs.succes)
-                    else -> Text("✕ Tricherie détectée chez $nomAdv : ${v.raison ?: "flotte non conforme"}", color = Couleurs.danger)
-                }
-                if (role == Role.INVITE) Text("$nomAdv peut lancer une revanche.", color = Couleurs.doux)
-            }
-        }
-    } else {
-        val texteDernier = dernier?.let {
-            val qui = if (it.par == role) "Vous tirez" else "$nomAdv tire"
-            val res = it.resultat!!.libelle + if (it.resultat == Resultat.COULE) " (${Bataille.NAVIRES[it.navire]?.nom?.lowercase() ?: ""})" else ""
-            "$qui en ${Bataille.nomCase(it.case)} : $res${if (it.resultat == Resultat.EAU) "." else " !"}"
-        } ?: "Premier tir : ${vue.premier?.let { if (it == role) "vous" else nomAdv } ?: "?"}."
-        Text(texteDernier, fontWeight = FontWeight.Bold, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
-    }
-
-    Text("Mes tirs sur $nomAdv", fontWeight = FontWeight.Bold)
-    if (aMoi) {
-        Text(
-            if (visee == null) "Glissez le doigt sur la grille pour viser." else "Touchez encore ${Bataille.nomCase(visee)} pour tirer, ou glissez pour changer de cible.",
-            color = Couleurs.doux,
-            fontSize = 14.sp,
-        )
-    }
-    Plateau(
-        case = { caseTir(it, mesTirs, e.camp.tir?.case, flotteAdv, dernier?.takeIf { d -> d.par == role }?.case, visee) },
-        jouable = aMoi,
-        toucher = toucher,
-        cerclee = aMoi,
-        mire = Mire(visee, glisser),
-    )
-    ListeNavires(coules(mesTirs), "Navires de $nomAdv")
-    Text("Ma flotte", fontWeight = FontWeight.Bold)
-    Plateau({ caseFlotte(it, e.camp.flotte.orEmpty(), recus, dernier?.takeIf { d -> d.par != role }?.case) }, jouable = false, toucher = {})
-    ListeNavires(coules(recus), "Mes navires")
-    if (vue.phase != Phase.FIN) Score(e, nomAdv)
-}
-
-@Composable
-private fun Score(e: EtatSession, nomAdv: String) {
-    val vue = e.vue ?: return
-    val moi = vue.prenom(e.role) ?: "Vous"
-    Text("$moi ${vue.scores[e.role] ?: 0} – ${vue.scores[e.role.adversaire] ?: 0} $nomAdv", fontWeight = FontWeight.Bold)
-}
-
-@Composable
-private fun ListeNavires(coules: Set<String>, titre: String) {
-    Text(
-        "$titre : " + Bataille.FLOTTE.joinToString(" · ") { if (it.id in coules) "${it.nom} (coulé)" else it.nom },
-        color = Couleurs.doux,
-        fontSize = 13.sp,
-        modifier = Modifier.background(Couleurs.creux, RoundedCornerShape(8.dp)).padding(8.dp),
-    )
 }

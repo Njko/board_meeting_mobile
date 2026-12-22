@@ -68,6 +68,11 @@ import io.github.njko.boardmeeting.ui.Titre
  */
 object Sessions {
     private val parCode = mutableMapOf<String, SessionBataille>()
+    private val _ouverte = kotlinx.coroutines.flow.MutableStateFlow<String?>(null)
+
+    /** Code de la partie ouverte : Android garde la liaison en arrière-plan tant qu'il y en a une. */
+    val ouverte: kotlinx.coroutines.flow.StateFlow<String?> = _ouverte
+
     var prenom: String = ""
         get() = field.ifEmpty { enCours()?.prenom ?: "" }
 
@@ -95,7 +100,10 @@ object Sessions {
         // Une seule partie à la fois, comme sur le site.
         parCode.values.forEach { it.fermer() }
         parCode.clear()
-        return creer()?.also { parCode[code] = it }
+        return creer().also { s ->
+            if (s != null) parCode[code] = s
+            _ouverte.value = s?.let { code }
+        }
     }
 }
 
